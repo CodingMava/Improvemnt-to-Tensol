@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tensol Orchestration Pipeline</title>
+    <style>
+        body {
+            margin: 0;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background: linear-gradient(135deg, #020617 0%, #0f172a 100%);
+            color: white;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 60px;
+        }
+
+        h1 { font-weight: 600; font-size: 2.5rem; margin-bottom: 10px; background: linear-gradient(to right, #f8fafc, #94a3b8); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+        p { color: #64748b; font-size: 1.1rem; }
+
+        /* The Pipeline Diagram Layout */
+        .pipeline-container {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 100%;
+            max-width: 1000px;
+            gap: 20px;
+        }
+
+        /* Glassmorphism Nodes */
+        .node {
+            background: rgba(255, 255, 255, 0.03);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 16px;
+            padding: 30px 20px;
+            width: 220px;
+            text-align: center;
+            position: relative;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+            transition: all 0.3s ease;
+        }
+
+        .node-title {
+            font-size: 0.85rem;
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+            color: #94a3b8;
+            margin-bottom: 15px;
+        }
+
+        .node-value {
+            font-size: 3.5rem;
+            font-weight: 700;
+        }
+
+        /* Specific Node Branding */
+        #node-sentry { border-top: 4px solid #ef4444; } /* Red for errors */
+        #node-buffer { border-top: 4px solid #38bdf8; transform: scale(1.1); z-index: 10; } /* Blue for middleware */
+        #node-ai { border-top: 4px solid #a855f7; } /* Purple for AI */
+
+        .value-sentry { color: #ef4444; }
+        .value-buffer { color: #38bdf8; }
+        .value-ai { color: #a855f7; }
+
+        /* Animated Connections */
+        .connection {
+            flex-grow: 1;
+            height: 4px;
+            background: rgba(255, 255, 255, 0.1);
+            position: relative;
+            border-radius: 4px;
+            overflow: hidden;
+            min-width: 100px;
+        }
+
+        /* Flowing data animation */
+        .flow-line {
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.8), transparent);
+        }
+
+        .animate-flow-fast { animation: flow 0.5s linear infinite; background: linear-gradient(90deg, transparent, #ef4444, transparent); }
+        .animate-flow-batch { animation: flow 1.5s ease-in-out; background: linear-gradient(90deg, transparent, #38bdf8, transparent); width: 50%; }
+
+        @keyframes flow {
+            0% { left: -100%; }
+            100% { left: 100%; }
+        }
+
+        /* Status Pill */
+        .status {
+            margin-top: 40px;
+            padding: 8px 16px;
+            background: rgba(56, 189, 248, 0.1);
+            border: 1px solid rgba(56, 189, 248, 0.2);
+            color: #38bdf8;
+            border-radius: 20px;
+            font-size: 0.9rem;
+            letter-spacing: 1px;
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0% { box-shadow: 0 0 0 0 rgba(56, 189, 248, 0.4); }
+            70% { box-shadow: 0 0 0 10px rgba(56, 189, 248, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(56, 189, 248, 0); }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <h1>Pipeline Architecture Diagram</h1>
+        <p>Live Stateful Debouncing & Multi-Agent Orchestration</p>
+    </div>
+
+    <div class="pipeline-container">
+        <div class="node" id="node-sentry">
+            <div class="node-title">Sentry Errors Hit</div>
+            <div class="node-value value-sentry" id="raw-events">0</div>
+        </div>
+
+        <div class="connection">
+            <div class="flow-line" id="flow-in"></div>
+        </div>
+
+        <div class="node" id="node-buffer">
+            <div class="node-title">Current Buffer</div>
+            <div class="node-value value-buffer" id="buffer">0</div>
+        </div>
+
+        <div class="connection">
+            <div class="flow-line" id="flow-out"></div>
+        </div>
+
+        <div class="node" id="node-ai">
+            <div class="node-title">Clean Dispatches</div>
+            <div class="node-value value-ai" id="dispatched">0</div>
+        </div>
+    </div>
+
+    <div class="status" id="system-status">SYSTEM LISTENING...</div>
+
+    <script>
+        let lastRaw = 0;
+        let lastDispatched = 0;
+        const flowIn = document.getElementById('flow-in');
+        const flowOut = document.getElementById('flow-out');
+        const statusText = document.getElementById('system-status');
+
+        setInterval(() => {
+            fetch('/stats')
+                .then(response => response.json())
+                .then(data => {
+                    // Update Numbers
+                    document.getElementById('raw-events').innerText = data.total_raw_events;
+                    document.getElementById('buffer').innerText = data.current_buffer;
+                    document.getElementById('dispatched').innerText = data.total_dispatched_batches;
+
+                    // Trigger Input Flow Animation when new webhooks hit
+                    if (data.total_raw_events > lastRaw) {
+                        flowIn.classList.add('animate-flow-fast');
+                        statusText.innerText = "WEBHOOK FLOOD DETECTED - ABSORBING...";
+                        statusText.style.color = "#ef4444";
+                        statusText.style.borderColor = "#ef4444";
+                        lastRaw = data.total_raw_events;
+                    } else if (data.current_buffer === 0) {
+                        flowIn.classList.remove('animate-flow-fast');
+                    }
+
+                    // Trigger Output Flow Animation when a batch is sent to AI
+                    if (data.total_dispatched_batches > lastDispatched) {
+                        flowOut.classList.remove('animate-flow-batch');
+                        // Trigger reflow to restart CSS animation
+                        void flowOut.offsetWidth; 
+                        flowOut.classList.add('animate-flow-batch');
+                        
+                        statusText.innerText = "BATCHED PAYLOAD DISPATCHED TO AI";
+                        statusText.style.color = "#a855f7";
+                        statusText.style.borderColor = "#a855f7";
+                        
+                        lastDispatched = data.total_dispatched_batches;
+                        
+                        // Reset status text after a few seconds
+                        setTimeout(() => {
+                            if(document.getElementById('buffer').innerText == "0"){
+                                statusText.innerText = "SYSTEM LISTENING...";
+                                statusText.style.color = "#38bdf8";
+                                statusText.style.borderColor = "#38bdf8";
+                            }
+                        }, 3000);
+                    }
+                })
+                .catch(err => console.error("Error fetching stats:", err));
+        }, 1000); // Poll every 1 second
+    </script>
+
+</body>
+</html>
